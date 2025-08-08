@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İnteraktif Fen Bilimleri Sınavı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #4a5568; /* Koyu gri arkaplan */
+            color: #f7fafc;
+            /* overflow: hidden; KISMI KALDIRILDI */
+        }
+        .chalkboard {
+            background-color: #004d40; /* Klasik Yeşil Tahta Rengi */
+            border: 10px solid #8B4513; /* Ahşap çerçeve rengi */
+            border-radius: 20px;
+            padding: 1rem 1rem 2rem 1rem; /* Padding mobil için ayarlandı */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3), inset 0 0 15px rgba(0,0,0,0.5);
+            text-shadow: 1px 1px 1px rgba(0,0,0,0.4);
+            position: relative;
+            width: 100%;
+        }
+        @media (min-width: 768px) {
+            .chalkboard {
+                padding: 2rem;
+            }
+        }
+        .chalk-text {
+             font-family: 'Quicksand', sans-serif;
+             font-weight: 600;
+             color: #f7fafc;
+        }
+        .option-btn {
+            border-radius: 12px;
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            border: 2px solid rgba(255,255,255,0.3);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .option-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        .option-btn.correct {
+            background-color: #2ecc71 !important;
+            border-color: #27ae60 !important;
+            animation: pulse 0.5s;
+        }
+        .option-btn.incorrect {
+            background-color: #e74c3c !important;
+            border-color: #c0392b !important;
+            animation: shake 0.5s;
+        }
+        .option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .life {
+            font-size: 1.5rem; /* Mobil için can boyutu */
+            color: #e74c3c;
+            transition: transform 0.3s ease;
+        }
+        @media (min-width: 768px) {
+            .life {
+                font-size: 2rem;
+            }
+        }
+        .life.lost {
+            transform: scale(0);
+            opacity: 0;
+        }
+        .star {
+            font-size: 3rem;
+            color: #f1c40f;
+        }
+        #feedback-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        #feedback-modal.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+        .feedback-content {
+            padding: 2rem 3rem;
+            border-radius: 20px;
+            font-size: 2.5rem; /* Mobil için feedback boyutu */
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+        }
+        @media (min-width: 768px) {
+            .feedback-content {
+                font-size: 4rem;
+            }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="flex items-start justify-center min-h-screen p-2 md:p-4 md:items-center">
+
+    <div id="start-screen" class="w-full max-w-3xl">
+        <div class="chalkboard p-8 text-center">
+            <h1 class="text-4xl md:text-6xl font-bold mb-4 chalk-text">Fen Bilimleri Sınavı</h1>
+            <p class="text-xl md:text-2xl mb-8 chalk-text">Hazır olduğunda başla!</p>
+            <button id="start-btn" class="bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-8 rounded-full text-2xl shadow-lg transition-transform transform hover:scale-105">Başla!</button>
+        </div>
+    </div>
+
+    <div id="quiz-screen" class="hidden w-full max-w-3xl">
+        <div class="chalkboard">
+            <div class="flex justify-between items-center mb-6">
+                <div id="question-counter" class="text-lg md:text-xl font-bold chalk-text">Soru 1/12</div>
+                <div id="lives" class="flex gap-1 md:gap-2">
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                </div>
+            </div>
+            <div id="question-container" class="mb-8">
+                <p id="question-text" class="text-lg md:text-2xl text-center chalk-text min-h-[100px] flex items-center justify-center"></p>
+            </div>
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Seçenekler buraya eklenecek -->
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden w-full max-w-3xl">
+        <div class="chalkboard p-8 text-center">
+            <h2 class="text-5xl font-bold mb-4 chalk-text">Sınav Bitti!</h2>
+            <p id="score-text" class="text-3xl mb-6 chalk-text">Skorun: 10/12</p>
+            <div id="stars" class="flex justify-center mb-8">
+                <!-- Yıldızlar buraya eklenecek -->
+            </div>
+            <button id="restart-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-full text-2xl shadow-lg transition-transform transform hover:scale-105">Tekrar Dene</button>
+        </div>
+    </div>
+
+    <div id="feedback-modal" class="">
+        <div id="feedback-content" class="feedback-content">
+            <!-- Doğru/Yanlış metni buraya gelecek -->
+        </div>
+    </div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+
+        const questionCounter = document.getElementById('question-counter');
+        const livesContainer = document.getElementById('lives');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        
+        const scoreText = document.getElementById('score-text');
+        const starsContainer = document.getElementById('stars');
+
+        const feedbackModal = document.getElementById('feedback-modal');
+        const feedbackContent = document.getElementById('feedback-content');
+
+        const questions = [
+            { question: "1. Kara katmanı ile ilgili aşağıda verilenlerden hangisi <span class='text-red-400'><u>yanlıştır</u></span>?", options: ["Yer kabuğu adı da verilir.", "Üzerinde dağlar, ovalar bulunur.", "Dünyamızın tamamını kaplar."], answer: "Dünyamızın tamamını kaplar." },
+            { question: "2. Dünya'nın şekli ile ilgili en doğru bilgiye hangisi ile ulaşırız?", options: ["Uzaydan çekilmiş uydu fotoğrafları", "Eski düşünürlerin görüşleri", "Güneş'in konumu"], answer: "Uzaydan çekilmiş uydu fotoğrafları" },
+            { question: "3. Aşağıdakilerden hangisini gözümüzle algılarız?", options: ["Ses", "Renk", "Koku"], answer: "Renk" },
+            { question: "4. Hangisi duyu organı sağlığını korumak için <span class='text-red-400'><u>yapılmamalıdır</u></span>?", options: ["Güneşe çıplak gözle bakmak", "Kitap okurken doğru mesafeyi korumak", "Gürültülü ortamlardan uzak durmak"], answer: "Güneşe çıplak gözle bakmak" },
+            { question: "5. Hangi varlığın yaptığı hareket diğerlerinden farklıdır?", options: ["Salıncakta sallanan çocuk", "Saatin sarkacı", "Yokuş aşağı yuvarlanan top"], answer: "Yokuş aşağı yuvarlanan top" },
+            { question: "6. Madde ve hâlleri eşleştirmelerinden hangisi doğrudur?", options: ["Su - Katı", "Buz - Gaz", "Buhar - Gaz"], answer: "Buhar - Gaz" },
+            { question: "7. Aşağıdakilerden hangisi sıvılara ait bir özelliktir?", options: ["Belirli bir şekilleri vardır.", "Akışkandırlar.", "Sıkıştırılabilirler."], answer: "Akışkandırlar." },
+            { question: "8. Hangisinde yapay ışık kaynakları bir arada verilmiştir?", options: ["Güneş, ateş böceği, ampul", "Ay, yıldızlar, gaz lambası", "Meşale, el feneri, mum"], answer: "Meşale, el feneri, mum" },
+            { question: "9. Aşağıdakilerden hangisi doğal bir ses kaynağıdır?", options: ["Şelale", "Keman", "Korna"], answer: "Şelale" },
+            { question: "10. Hangi özellik tüm canlı varlıklara aittir?", options: ["Yer değiştirme hareketi yaparlar.", "Kendi besinlerini üretirler.", "Solunum yaparlar."], answer: "Solunum yaparlar." },
+            { question: "11. Hangisi doğaya atıldığında kalıcı zarar vermez?", options: ["Elma kabuğu", "Pil", "Plastik poşet"], answer: "Elma kabuğu" },
+            { question: "12. Hangi araç çalışmak için pile ihtiyaç duyar?", options: ["Televizyon", "Oyuncak araba", "Ütü"], answer: "Oyuncak araba" }
+        ];
+
+        let currentQuestionIndex;
+        let score;
+        let lives;
+        const optionColors = ['bg-yellow-500', 'bg-blue-500', 'bg-pink-600'];
+
+        startBtn.addEventListener('click', startQuiz);
+        restartBtn.addEventListener('click', startQuiz);
+
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            lives = 4;
+            
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            
+            updateLivesDisplay();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentQuestionIndex >= questions.length) {
+                showResults();
+                return;
+            }
+
+            const currentQuestion = questions[currentQuestionIndex];
+            questionCounter.textContent = `Soru ${currentQuestionIndex + 1}/${questions.length}`;
+            questionText.innerHTML = currentQuestion.question;
+            optionsContainer.innerHTML = '';
+
+            const shuffledOptions = [...currentQuestion.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerHTML = option;
+                button.classList.add('option-btn', optionColors[index % optionColors.length]);
+                button.addEventListener('click', () => selectAnswer(option, button));
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function selectAnswer(selectedOption, button) {
+            const isCorrect = selectedOption === questions[currentQuestionIndex].answer;
+            
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.disabled = true;
+                if (btn.innerHTML === questions[currentQuestionIndex].answer) {
+                    btn.classList.add('correct');
+                }
+            });
+
+            if (isCorrect) {
+                score++;
+                showFeedback(true);
+            } else {
+                lives--;
+                updateLivesDisplay();
+                button.classList.add('incorrect');
+                showFeedback(false);
+            }
+
+            setTimeout(() => {
+                if (lives <= 0) {
+                    showResults();
+                } else {
+                    currentQuestionIndex++;
+                    showQuestion();
+                }
+            }, 1500);
+        }
+
+        function updateLivesDisplay() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                const lifeSpan = document.createElement('span');
+                lifeSpan.textContent = '❤️';
+                lifeSpan.classList.add('life');
+                if (i >= lives) {
+                    lifeSpan.classList.add('lost');
+                }
+                livesContainer.appendChild(lifeSpan);
+            }
+        }
+
+        function showFeedback(isCorrect) {
+            feedbackContent.innerHTML = isCorrect ? 'Doğru! ✔' : 'Yanlış! ✖';
+            feedbackContent.className = 'feedback-content ' + (isCorrect ? 'correct' : 'incorrect');
+            feedbackModal.classList.add('visible');
+
+            setTimeout(() => {
+                feedbackModal.classList.remove('visible');
+            }, 1000);
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            scoreText.textContent = `Skorun: ${score}/${questions.length}`;
+
+            starsContainer.innerHTML = '';
+            let starCount = 0;
+            if (score >= 10) starCount = 3;
+            else if (score >= 6) starCount = 2;
+            else if (score >= 1) starCount = 1;
+
+            if (lives === 0 && starCount > 0) {
+                 starCount = 0;
+                 scoreText.textContent += " - Canların bitti!";
+            } else if (lives === 0) {
+                 scoreText.textContent = "Canların bitti! Tekrar dene.";
+            }
+
+
+            for (let i = 0; i < 3; i++) {
+                const starSpan = document.createElement('span');
+                starSpan.textContent = i < starCount ? '⭐' : '☆';
+                starSpan.classList.add('star');
+                starsContainer.appendChild(starSpan);
+            }
+        }
+    </script>
+</body>
+</html>
